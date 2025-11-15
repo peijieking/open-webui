@@ -2,6 +2,7 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Plus from '$lib/components/icons/Plus.svelte';
 	import { WEBUI_BASE_URL } from '$lib/constants';
+	import { goto } from '$app/navigation';
 
 	let selected = '';
 </script>
@@ -15,24 +16,21 @@
 		{/if}
 
 		<Tooltip content="Home" placement="right">
-			<button
-				class=" cursor-pointer {selected === 'home' ? 'rounded-2xl' : 'rounded-full'}"
-				on:click={() => {
-					selected = 'home';
-
-					if (window.electronAPI) {
-						window.electronAPI.load('home');
-					}
-				}}
-			>
-				<img
-					src="{WEBUI_BASE_URL}/static/splash.png"
-					class="size-11 dark:invert p-0.5"
-					alt="logo"
-					draggable="false"
-				/>
-			</button>
-		</Tooltip>
+		<button
+			class=" cursor-pointer {selected === 'home' ? 'rounded-2xl' : 'rounded-full'}"
+			on:click={() => {
+				selected = 'home';
+				goto('/');
+			}}
+		>
+			<img
+				src="{WEBUI_BASE_URL}/static/splash.png"
+				class="size-11 dark:invert p-0.5"
+				alt="logo"
+				draggable="false"
+			/>
+		</button>
+	</Tooltip>
 	</div>
 
 	<div class=" -mt-1 border-[1.5px] border-gray-100 dark:border-gray-900 mx-4"></div>
@@ -47,6 +45,7 @@
 			class=" cursor-pointer bg-transparent"
 			on:click={() => {
 				selected = '';
+				goto('/');
 			}}
 		>
 			<img

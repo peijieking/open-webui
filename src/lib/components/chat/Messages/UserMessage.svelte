@@ -7,6 +7,7 @@
 	import { user as _user } from '$lib/stores';
 	import { copyToClipboard as _copyToClipboard, formatDate } from '$lib/utils';
 	import { WEBUI_BASE_URL } from '$lib/constants';
+	import { createNewNote, getNotes, deleteNoteById } from '$lib/apis/notes';
 
 	import Name from './Name.svelte';
 	import ProfileImage from './ProfileImage.svelte';
@@ -15,6 +16,7 @@
 	import Markdown from './Markdown.svelte';
 	import Image from '$lib/components/common/Image.svelte';
 	import DeleteConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
+import Star from '$lib/components/icons/Star.svelte';
 
 	import localizedFormat from 'dayjs/plugin/localizedFormat';
 
@@ -23,9 +25,70 @@
 
 	export let user;
 
-	export let chatId;
-	export let history;
-	export let messageId;
+export let chatId;
+export let history;
+export let messageId;
+
+let isFavorited = false;
+
+// Check if message is already in notes
+onMount(async () => {
+	if (localStorage.token) {
+		try {
+			const notes = await getNotes(localStorage.token);
+			isFavorited = notes.some(note => 
+				JSON.stringify(note.data).includes(JSON.stringify(message.content))
+			);
+		} catch (error) {
+			console.error('Failed to check if message is favorited:', error);
+		}
+	}
+});
+
+// Handle favorite button click
+const handleFavoriteClick = async () => {
+	if (!localStorage.token) {
+		toast.error('Please log in to save notes');
+		return;
+	}
+
+	try {
+		if (isFavorited) {
+			// Delete the note
+			const notes = await getNotes(localStorage.token);
+			const noteToDelete = notes.find(note => 
+				JSON.stringify(note.data).includes(JSON.stringify(message.content))
+			);
+			
+			if (noteToDelete) {
+				await deleteNoteById(localStorage.token, noteToDelete.id);
+				isFavorited = false;
+				toast.success('Message removed from notes');
+			}
+		} else {
+			// Create a new note
+			const note = {
+				title: `Chat Message - ${formatDate(message.created_at)}`,
+				data: {
+					content: {
+						json: null,
+						html: message.content,
+						md: message.content
+					},
+					message: message.content
+				},
+				meta: { chatId: chatId, messageId: messageId }
+			};
+			
+			await createNewNote(localStorage.token, note);
+			isFavorited = true;
+			toast.success('Message saved to notes');
+		}
+	} catch (error) {
+		console.error('Failed to save/remove note:', error);
+		toast.error('Failed to save/remove note');
+	}
+};
 
 	export let siblings;
 
@@ -511,6 +574,23 @@
 										d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184"
 									/>
 								</svg>
+							</button>
+						</Tooltip>
+						
+						<Tooltip content={isFavorited ? $i18n.t('Remove from Notes') : $i18n.t('Add to Notes')} placement="bottom">
+							<button
+								aria-label={isFavorited ? $i18n.t('Remove from Notes') : $i18n.t('Add to Notes')}
+								class="{($settings?.highContrastMode ?? false)
+									? ''
+									: 'invisible group-hover:visible'} p-1.5 hover:bg-black/5 dark:hover:bg-white/5 rounded-lg dark:hover:text-white hover:text-black transition"
+								on:click={handleFavoriteClick}
+							>
+								<Star
+									class="w-4 h-4"
+									fill={isFavorited ? 'yellow' : 'none'}
+									stroke="currentColor"
+									stroke-width="2.3"
+								/>
 							</button>
 						</Tooltip>
 					{/if}

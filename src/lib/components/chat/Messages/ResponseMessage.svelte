@@ -12,8 +12,9 @@
 	const dispatch = createEventDispatcher();
 
 	import { createNewFeedback, getFeedbackById, updateFeedbackById } from '$lib/apis/evaluations';
-	import { getChatById } from '$lib/apis/chats';
-	import { generateTags } from '$lib/apis';
+import { getChatById } from '$lib/apis/chats';
+import { generateTags } from '$lib/apis';
+import { createNewNote, getNotes, deleteNoteById } from '$lib/apis/notes';
 
 	import { config, models, settings, temporaryChatEnabled, TTSWorker, user } from '$lib/stores';
 	import { synthesizeOpenAISpeech } from '$lib/apis/audio';
@@ -39,6 +40,7 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import WebSearchResults from './ResponseMessage/WebSearchResults.svelte';
 	import Sparkles from '$lib/components/icons/Sparkles.svelte';
+import Star from '$lib/components/icons/Star.svelte';
 
 	import DeleteConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 
@@ -112,6 +114,66 @@
 	export let selectedModels = [];
 
 	let message: MessageType = JSON.parse(JSON.stringify(history.messages[messageId]));
+	let isFavorited = false;
+
+	// Check if message is already in notes
+	onMount(async () => {
+		if (localStorage.token) {
+			try {
+				const notes = await getNotes(localStorage.token);
+				isFavorited = notes.some(note => 
+					JSON.stringify(note.data).includes(JSON.stringify(message.content))
+				);
+			} catch (error) {
+				console.error('Failed to check if message is favorited:', error);
+			}
+		}
+	});
+
+	// Handle favorite button click
+const handleFavoriteClick = async () => {
+	if (!localStorage.token) {
+		toast.error('Please log in to save notes');
+		return;
+	}
+
+	try {
+		if (isFavorited) {
+			// Delete the note
+			const notes = await getNotes(localStorage.token);
+			const noteToDelete = notes.find(note => 
+				JSON.stringify(note.data).includes(JSON.stringify(message.content))
+			);
+			
+			if (noteToDelete) {
+				await deleteNoteById(localStorage.token, noteToDelete.id);
+				isFavorited = false;
+				toast.success('Message removed from notes');
+			}
+		} else {
+			// Create a new note
+			const note = {
+				title: `Chat Message - ${formatDate(message.timestamp * 1000)}`,
+				data: {
+					content: {
+						json: null,
+						html: message.content,
+						md: message.content
+					},
+					message: message.content
+				},
+				meta: { chatId: chatId, messageId: messageId }
+			};
+			
+			await createNewNote(localStorage.token, note);
+			isFavorited = true;
+			toast.success('Message saved to notes');
+		}
+	} catch (error) {
+		console.error('Failed to save/remove note:', error);
+		toast.error('Failed to save/remove note');
+	}
+};
 	$: if (history.messages) {
 		if (JSON.stringify(message) !== JSON.stringify(history.messages[messageId])) {
 			message = JSON.parse(JSON.stringify(history.messages[messageId]));
@@ -958,32 +1020,44 @@
 								{/if}
 
 								<Tooltip content={$i18n.t('Copy')} placement="bottom">
-									<button
-										aria-label={$i18n.t('Copy')}
-										class="{isLastMessage || ($settings?.highContrastMode ?? false)
-											? 'visible'
-											: 'invisible group-hover:visible'} p-1.5 hover:bg-black/5 dark:hover:bg-white/5 rounded-lg dark:hover:text-white hover:text-black transition copy-response-button"
-										on:click={() => {
-											copyToClipboard(message.content);
-										}}
-									>
-										<svg
-											xmlns="http://www.w3.org/2000/svg"
-											fill="none"
-											aria-hidden="true"
-											viewBox="0 0 24 24"
-											stroke-width="2.3"
-											stroke="currentColor"
-											class="w-4 h-4"
-										>
-											<path
-												stroke-linecap="round"
-												stroke-linejoin="round"
-												d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184"
-											/>
-										</svg>
-									</button>
-								</Tooltip>
+						<button
+							aria-label={$i18n.t('Copy')}
+							class="{isLastMessage || ($settings?.highContrastMode ?? false)
+								? 'visible'
+								: 'invisible group-hover:visible'} p-1.5 hover:bg-black/5 dark:hover:bg-white/5 rounded-lg dark:hover:text-white hover:text-black transition copy-response-button"
+							on:click={() => {
+								copyToClipboard(message.content);
+							}}
+						>
+							<svg
+								xmlns="http://www.w3.org/2000/svg"
+								fill="none"
+								aria-hidden="true"
+								viewBox="0 0 24 24"
+								stroke-width="2.3"
+								stroke="currentColor"
+								class="w-4 h-4"
+							>
+								<path
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184"
+								/>
+							</svg>
+						</button>
+					</Tooltip>
+					
+					<Tooltip content={isFavorited ? $i18n.t('Remove from Notes') : $i18n.t('Save to Notes')} placement="bottom">
+		<button
+			aria-label={isFavorited ? $i18n.t('Remove from Notes') : $i18n.t('Save to Notes')}
+			class="{isLastMessage || ($settings?.highContrastMode ?? false)
+				? 'visible'
+				: 'invisible group-hover:visible'} p-1.5 hover:bg-black/5 dark:hover:bg-white/5 rounded-lg {(isFavorited ? 'bg-yellow-100 dark:bg-yellow-900' : '')} dark:hover:text-white hover:text-black transition"
+			on:click={handleFavoriteClick}
+		>
+			<Star className="w-4 h-4" fill={isFavorited ? 'currentColor' : 'none'} />
+		</button>
+	</Tooltip>
 
 								{#if $user?.role === 'admin' || ($user?.permissions?.chat?.tts ?? true)}
 									<Tooltip content={$i18n.t('Read Aloud')} placement="bottom">
