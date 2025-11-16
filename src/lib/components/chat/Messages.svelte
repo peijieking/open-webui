@@ -29,7 +29,7 @@
 	export let chatId = '';
 	export let user = $_user;
 
-	export let prompt;
+	// export let prompt;
 	export let history = {};
 	export let selectedModels;
 	export let atSelectedModel;
@@ -42,6 +42,7 @@
 	export let continueResponse: Function;
 	export let regenerateResponse: Function;
 	export let mergeResponses: Function;
+	export let translateResponse: Function;
 
 	export let chatActionHandler: Function;
 	export let showMessage: Function = () => {};
@@ -443,9 +444,10 @@
 								{saveMessage}
 								{submitMessage}
 								{regenerateResponse}
-								{continueResponse}
-								{mergeResponses}
-								{addMessages}
+						{continueResponse}
+						{mergeResponses}
+						{addMessages}
+						{translateResponse}
 								{triggerScroll}
 								{readOnly}
 								{editCodeBlock}
