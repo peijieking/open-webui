@@ -2099,6 +2099,32 @@
 		}
 	};
 
+	const translateResponse = async (message, targetLanguage) => {
+		if (history.currentId) {
+			let userMessage = history.messages[message.parentId];
+
+			if (autoScroll) {
+				scrollToBottom();
+			}
+
+			// Create translation prompt
+			const translationPrompt = `Translate the following content to ${targetLanguage}:
+
+${message.content}
+
+Please provide only the translated content without any additional explanation.`;
+
+			await sendMessage(history, userMessage.id, {
+				messages: [
+					{
+						role: 'user',
+						content: translationPrompt
+					}
+				]
+			});
+		}
+	};
+
 	const continueResponse = async () => {
 		console.log('continueResponse');
 		const _chatId = JSON.parse(JSON.stringify($chatId));
@@ -2418,21 +2444,21 @@
 									<Messages
 										chatId={$chatId}
 										bind:history
-										bind:autoScroll
-										bind:prompt
+						bind:autoScroll
 										setInputText={(text) => {
 											messageInput?.setText(text);
 										}}
 										{selectedModels}
 										{atSelectedModel}
 										{sendMessage}
-										{showMessage}
-										{submitMessage}
-										{continueResponse}
-										{regenerateResponse}
-										{mergeResponses}
-										{chatActionHandler}
-										{addMessages}
+						{showMessage}
+						{submitMessage}
+						{continueResponse}
+						{regenerateResponse}
+						{mergeResponses}
+						{chatActionHandler}
+						{addMessages}
+						{translateResponse}
 										topPadding={true}
 										bottomPadding={files.length > 0}
 										{onSelect}

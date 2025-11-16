@@ -37,6 +37,7 @@
 	export let regenerateResponse;
 	export let continueResponse;
 	export let mergeResponses;
+	export let translateResponse;
 
 	export let addMessages;
 	export let triggerScroll;
@@ -92,8 +93,9 @@
 				{submitMessage}
 				{deleteMessage}
 				{continueResponse}
-				{regenerateResponse}
-				{addMessages}
+						{regenerateResponse}
+						{addMessages}
+						{translateResponse}
 				{readOnly}
 				{editCodeBlock}
 				{topPadding}
